@@ -369,7 +369,8 @@ function searchExcelData(startDate, endDate) {
     
     // 合併相同料號和PO單號的資料，數量加總
     const mergedMatchedResults = mergeResultsByPartAndPO(matchedResults);
-    const mergedUnMatchedResults = mergeResultsByPartNumber(unMatchedResults); // 只按料號合併
+    // 未撿貨產品不合併，保留每個PO的獨立記錄以便追蹤
+    const mergedUnMatchedResults = unMatchedResults;
     
     console.log(`合併後 - 符合條件: ${mergedMatchedResults.length} 筆, 未符合條件: ${mergedUnMatchedResults.length} 筆`);
     
@@ -439,13 +440,19 @@ function mergeResultsByPartNumber(results) {
             
             existing.quantity = (existingQty + currentQty).toString();
             
+            // 收集所有PO單號
+            if (item.poNumber && !existing.poNumbers.includes(item.poNumber)) {
+                existing.poNumbers.push(item.poNumber);
+            }
+            
             console.log(`合併料號+版本: ${item.partNumber} ${item.version || ''}, 數量: ${existingQty} + ${currentQty} = ${existing.quantity}`);
         } else {
-            // 如果不存在，新增（保留料號、版本和數量）
+            // 如果不存在，新增（保留料號、版本、數量和PO單號）
             mergedMap.set(key, {
                 partNumber: item.partNumber,
                 version: item.version,
-                quantity: item.quantity || '0'
+                quantity: item.quantity || '0',
+                poNumbers: item.poNumber ? [item.poNumber] : []
             });
         }
     });
@@ -464,15 +471,19 @@ function displayUnPickedResults(results) {
     }
     
     if (results.length === 0) {
-        unPickedBody.innerHTML = '<tr><td colspan="2">沒有其他未撿貨的資料</td></tr>';
+        unPickedBody.innerHTML = '<tr><td colspan="5">沒有其他未撿貨的資料</td></tr>';
         return;
     }
     
     results.forEach((item, index) => {
+        const inventoryInfo = findInventoryInfo(item.partNumber || '');
         const row = document.createElement('tr');
         row.innerHTML = `
             <td>${`${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim()}</td>
+            <td>${inventoryInfo.chineseName}</td>
             <td>${item.quantity || ''}</td>
+            <td>${inventoryInfo.stockQuantity}</td>
+            <td>${item.poNumber || ''}</td>
         `;
         unPickedBody.appendChild(row);
     });
@@ -716,6 +727,53 @@ function findInventoryInfo(partNumber) {
     return { chineseName: '', stockQuantity: '' };
 }
 
+// 按PO單號組織未撿貨產品資料
+function organizeUnPickedByPO(unPickedItems) {
+    const poGroups = new Map();
+    
+    unPickedItems.forEach(item => {
+        const inventoryInfo = findInventoryInfo(item.partNumber || '');
+        const itemData = {
+            partNumber: item.partNumber,
+            chineseName: inventoryInfo.chineseName,
+            quantity: item.quantity,
+            stockQuantity: inventoryInfo.stockQuantity
+        };
+        
+        if (item.poNumbers && item.poNumbers.length > 0) {
+            // 如果有PO單號，按PO分組
+            item.poNumbers.forEach(poNumber => {
+                if (!poGroups.has(poNumber)) {
+                    poGroups.set(poNumber, {
+                        poNumber: poNumber,
+                        items: [],
+                        totalQuantity: 0
+                    });
+                }
+                
+                const group = poGroups.get(poNumber);
+                group.items.push(itemData);
+                group.totalQuantity += parseFloat(item.quantity) || 0;
+            });
+        } else {
+            // 如果沒有PO單號，歸類到"無PO單號"組
+            if (!poGroups.has('無PO單號')) {
+                poGroups.set('無PO單號', {
+                    poNumber: '無PO單號',
+                    items: [],
+                    totalQuantity: 0
+                });
+            }
+            
+            const group = poGroups.get('無PO單號');
+            group.items.push(itemData);
+            group.totalQuantity += parseFloat(item.quantity) || 0;
+        }
+    });
+    
+    return Array.from(poGroups.values());
+}
+
 // 匯出資料
 function exportResults(items, type) {
     // 檢查是否為新的一天
@@ -737,14 +795,14 @@ function exportResults(items, type) {
     // 將新資料加入當天的累積資料
     if (type === '未撿貨產品') {
         items.forEach(item => {
-            const partNumber = `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim();
             const inventoryInfo = findInventoryInfo(item.partNumber || '');
             
             dailyExportData.unPickedItems.push({
-                partNumber: partNumber,
-                quantity: item.quantity || '',
+                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
                 chineseName: inventoryInfo.chineseName,
-                stockQuantity: inventoryInfo.stockQuantity
+                quantity: item.quantity || '',
+                stockQuantity: inventoryInfo.stockQuantity,
+                poNumber: item.poNumber || ''
             });
         });
     } else {
@@ -809,27 +867,93 @@ function generateDailyExcelFile() {
     
     // 如果有未撿貨產品資料，建立未撿貨總表工作表
     if (dailyExportData.unPickedItems.length > 0) {
-        const unPickedData = [
-            ['料號', '中文識別', '數量', '庫存量'], // 標題列
-            ...dailyExportData.unPickedItems.map(item => [
-                item.partNumber,
-                item.chineseName,
-                item.quantity,
-                item.stockQuantity
-            ])
-        ];
+        // 按料號和PO組織資料
+        const partPoMap = new Map(); // 料號 -> {中文識別, PO數量映射, 總計}
+        const allPONumbers = new Set(); // 收集所有PO單號
+        
+        // 第一遍：收集所有PO單號和料號資訊
+        dailyExportData.unPickedItems.forEach(item => {
+            const partKey = item.partNumber;
+            
+            if (!partPoMap.has(partKey)) {
+                partPoMap.set(partKey, {
+                    chineseName: item.chineseName,
+                    poQuantities: new Map(),
+                    total: 0
+                });
+            }
+            
+            const partData = partPoMap.get(partKey);
+            const currentQty = parseFloat(item.quantity) || 0;
+            
+            // 累加該PO的數量
+            if (partData.poQuantities.has(item.poNumber)) {
+                partData.poQuantities.set(item.poNumber, 
+                    partData.poQuantities.get(item.poNumber) + currentQty);
+            } else {
+                partData.poQuantities.set(item.poNumber, currentQty);
+            }
+            
+            partData.total += currentQty;
+            allPONumbers.add(item.poNumber);
+        });
+        
+        // 排序PO單號
+        const sortedPONumbers = Array.from(allPONumbers).sort();
+        
+        // 創建表格資料
+        const unPickedData = [];
+        
+        // 表頭：料號 | 中文識別 | PO1 | PO2 | ... | 總計
+        const headers = ['料號', '中文識別', ...sortedPONumbers, '總計'];
+        unPickedData.push(headers);
+        
+        // 資料行
+        partPoMap.forEach((partData, partNumber) => {
+            const row = [partNumber, partData.chineseName];
+            
+            // 為每個PO添加數量（如果沒有則為空）
+            sortedPONumbers.forEach(poNumber => {
+                const qty = partData.poQuantities.get(poNumber) || '';
+                row.push(qty);
+            });
+            
+            // 添加總計
+            row.push(partData.total);
+            unPickedData.push(row);
+        });
+        
+        // 計算小計行
+        const subtotalRow = ['小計', ''];
+        let grandTotal = 0;
+        
+        sortedPONumbers.forEach(poNumber => {
+            let poTotal = 0;
+            partPoMap.forEach(partData => {
+                poTotal += partData.poQuantities.get(poNumber) || 0;
+            });
+            subtotalRow.push(poTotal);
+            grandTotal += poTotal;
+        });
+        subtotalRow.push(grandTotal);
+        unPickedData.push(subtotalRow);
         
         const unPickedWs = XLSX.utils.aoa_to_sheet(unPickedData);
         
-        // 設定未撿貨產品欄寬
-        unPickedWs['!cols'] = [
+        // 動態設定欄寬
+        const colWidths = [
             { wch: 25 }, // 料號欄寬
-            { wch: 20 }, // 中文識別欄寬
-            { wch: 10 }, // 數量欄寬
-            { wch: 10 }  // 庫存量欄寬
+            { wch: 20 }  // 中文識別欄寬
         ];
+        // 為每個PO單號欄位添加寬度
+        sortedPONumbers.forEach(() => {
+            colWidths.push({ wch: 12 });
+        });
+        colWidths.push({ wch: 12 }); // 總計欄寬度
         
-        applyExcelStyles(unPickedWs, unPickedData.length, 4);
+        unPickedWs['!cols'] = colWidths;
+        
+        applyExcelStyles(unPickedWs, unPickedData.length, headers.length);
         XLSX.utils.book_append_sheet(wb, unPickedWs, "未撿貨總表");
     }
     
