@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FS撿貨資料庫</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>FS撿貨資料庫</h1>
+        
+        <!-- 導航選單 -->
+        <div class="nav-tabs">
+            <button id="shippingTab" class="tab-btn active">撿貨管理</button>
+            <button id="statementTab" class="tab-btn">資料瀏覽</button>
+        </div>
+        
+        <!-- 撿貨管理頁面 -->
+        <div id="shippingPage" class="page-content active">
+        <div class="top-section">
+            <div class="upload-section">
+                <label for="excelFile">上傳Excel檔案:</label>
+                <input type="file" id="excelFile" accept=".xlsx,.xls" />
+            </div>
+
+            <div class="search-section">
+                <h3>MIC需求起日搜尋</h3>
+                <div class="date-search-group">
+                    <div class="date-input-group">
+                        <label for="startDate">開始日期:</label>
+                        <input type="date" id="startDate" />
+                    </div>
+                    <div class="date-input-group">
+                        <label for="endDate">結束日期:</label>
+                        <input type="date" id="endDate" />
+                    </div>
+                    <div class="search-button-group">
+                        <button id="searchByDateBtn">搜尋時間區間</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="searchResults" class="section">
+            <h3 id="resultTitle">搜尋結果 <span id="resultCount"></span> 
+                <button id="selectAllBtn" style="margin-left: 20px; padding: 5px 10px; background-color: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer;">全選</button>
+                <button id="exportPickedBtn" style="margin-left: 10px; padding: 5px 10px; background-color: #17a2b8; color: white; border: none; border-radius: 3px; cursor: pointer;">匯出撿貨產品</button>
+            </h3>
+            <div class="table-container">
+                <table id="searchResultsTable" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>料號</th>
+                            <th>版本</th>
+                            <th>數量</th>
+                            <th>PO單號</th>
+                            <th>MIC需求起日</th>
+                            <th>MIC需求訖日</th>
+                        </tr>
+                    </thead>
+                    <tbody id="searchResultsBody">
+                        <!-- 搜尋結果將顯示在這裡 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="unPickedResults" class="section">
+            <h3 id="unPickedTitle">未撿貨產品 <span id="unPickedCount"></span> 
+                <button id="selectAllUnPickedBtn" style="margin-left: 20px; padding: 5px 10px; background-color: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer;">全選</button>
+                <button id="exportUnPickedBtn" style="margin-left: 10px; padding: 5px 10px; background-color: #ffc107; color: black; border: none; border-radius: 3px; cursor: pointer;">匯出未撿貨產品</button>
+            </h3>
+            <div class="table-container">
+                <table id="unPickedTable" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>料號</th>
+                            <th>數量</th>
+                        </tr>
+                    </thead>
+                    <tbody id="unPickedBody">
+                        <!-- 未撊貨產品將顯示在這裡 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        </div>
+        
+        <!-- 資料瀏覽頁面 -->
+        <div id="statementPage" class="page-content">
+            <div class="statement-section">
+                <h3>撿貨資料瀏覽</h3>
+                <div class="table-container">
+                    <table id="statementTable" class="data-table">
+                        <thead>
+                            <tr>
+                                <th>項目</th>
+                                <th>數量</th>
+                                <th>日期</th>
+                                <th>備註</th>
+                            </tr>
+                        </thead>
+                        <tbody id="statementBody">
+                            <tr>
+                                <td colspan="4">目前沒有撿貨資料</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="fs-picking.js"></script>
+</body>
+</html>

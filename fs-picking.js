@@ -1,0 +1,717 @@
+// FS撿貨資料庫系統
+
+// 全域變數
+let excelData = [];
+let allResults = [];
+let unPickedResults = []; // 未撿貨產品
+
+// 當天匯出資料追踪
+let dailyExportData = {
+    date: '',
+    pickedItems: [],
+    unPickedItems: []
+};
+
+// DOM 元素
+let fileInput, startDateInput, endDateInput, searchByDateBtn;
+let searchResultsBody, unPickedBody;
+let selectAllBtn, selectAllUnPickedBtn, exportPickedBtn, exportUnPickedBtn;
+
+// 初始化
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('FS撿貨資料庫系統載入完成');
+    
+    // 獲取DOM元素
+    fileInput = document.getElementById('excelFile');
+    startDateInput = document.getElementById('startDate');
+    endDateInput = document.getElementById('endDate');
+    searchByDateBtn = document.getElementById('searchByDateBtn');
+    searchResultsBody = document.getElementById('searchResultsBody');
+    unPickedBody = document.getElementById('unPickedBody');
+    selectAllBtn = document.getElementById('selectAllBtn');
+    selectAllUnPickedBtn = document.getElementById('selectAllUnPickedBtn');
+    exportPickedBtn = document.getElementById('exportPickedBtn');
+    exportUnPickedBtn = document.getElementById('exportUnPickedBtn');
+
+    // 綁定事件
+    fileInput.addEventListener('change', handleFileUpload);
+    searchByDateBtn.addEventListener('click', handleDateSearch);
+    selectAllBtn.addEventListener('click', selectAllItems);
+    selectAllUnPickedBtn.addEventListener('click', selectAllUnPickedItems);
+    exportPickedBtn.addEventListener('click', exportPickedItems);
+    exportUnPickedBtn.addEventListener('click', exportUnPickedItems);
+
+    // 初始化頁面切換
+    initializePageNavigation();
+    
+    // 設定預設日期為今天
+    const today = new Date().toISOString().split('T')[0];
+    startDateInput.value = today;
+    endDateInput.value = today;
+});
+
+// 初始化頁面導航
+function initializePageNavigation() {
+    const shippingTab = document.getElementById('shippingTab');
+    const statementTab = document.getElementById('statementTab');
+    const shippingPage = document.getElementById('shippingPage');
+    const statementPage = document.getElementById('statementPage');
+
+    shippingTab.addEventListener('click', () => {
+        shippingTab.classList.add('active');
+        statementTab.classList.remove('active');
+        shippingPage.classList.add('active');
+        statementPage.classList.remove('active');
+    });
+
+    statementTab.addEventListener('click', () => {
+        statementTab.classList.add('active');
+        shippingTab.classList.remove('active');
+        statementPage.classList.add('active');
+        shippingPage.classList.remove('active');
+    });
+}
+
+// 處理檔案上傳
+function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    console.log('開始載入檔案:', file.name);
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            
+            // 取得第一個工作表
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            
+            // 轉換為JSON格式
+            excelData = XLSX.utils.sheet_to_json(worksheet, { 
+                header: 1,
+                defval: '' // 空白儲存格設為空字串
+            });
+            
+            console.log('Excel檔案載入成功');
+            console.log('總行數:', excelData.length);
+            console.log('總欄位數:', excelData[0] ? excelData[0].length : 0);
+            
+            alert(`檔案載入成功！共載入 ${excelData.length} 行資料`);
+            
+        } catch (error) {
+            console.error('檔案讀取錯誤:', error);
+            alert('檔案讀取失敗，請確認檔案格式正確');
+        }
+    };
+    
+    reader.readAsArrayBuffer(file);
+}
+
+// 處理日期搜尋
+function handleDateSearch() {
+    if (!excelData || excelData.length === 0) {
+        alert('請先上傳Excel檔案');
+        return;
+    }
+
+    const startDate = startDateInput.value;
+    const endDate = endDateInput.value;
+
+    if (!startDate || !endDate) {
+        alert('請選擇開始和結束日期');
+        return;
+    }
+
+    console.log('開始搜尋日期範圍:', { startDate, endDate });
+    
+    const { matchedResults, unMatchedResults } = searchExcelData(startDate, endDate);
+    displaySearchResults(matchedResults);
+    displayUnPickedResults(unMatchedResults);
+}
+
+// 搜尋Excel資料
+function searchExcelData(startDate, endDate) {
+    const matchedResults = [];
+    const unMatchedResults = [];
+    
+    // 找出欄位索引（根據客戶Excel的固定格式）
+    const headers = excelData[0];
+    let partNumberIndex = 2;  // C欄位 (料號)
+    let versionIndex = 3;     // D欄位 (版本)
+    let quantityIndex = -1;   // 數量欄位待確認
+    let poNumberIndex = 12;   // M欄位 (PO單號)
+    let micStartDateIndex = 38; // AM欄位 (MIC需求起日)
+    let micEndDateIndex = -1; // MIC需求訖日欄位待確認
+    
+    // 尋找數量和MIC需求訖日欄位
+    headers.forEach((header, index) => {
+        const headerStr = String(header).toLowerCase().trim();
+        
+        // 數量欄位匹配
+        if (headerStr.includes('數量') || headerStr.includes('qty') || 
+            headerStr.includes('quantity') || headerStr.includes('需求數量') ||
+            headerStr.includes('訂購數量')) {
+            quantityIndex = index;
+        } 
+        // MIC需求訖日欄位匹配
+        else if ((headerStr.includes('mic') || headerStr.includes('需求')) && 
+                 (headerStr.includes('訖') || headerStr.includes('end') || 
+                  headerStr.includes('結束') || headerStr.includes('to'))) {
+            micEndDateIndex = index;
+        }
+    });
+    
+    console.log('Excel標題列 (前50個欄位):', headers.slice(0, 50));
+    console.log('Excel標題列總數:', headers.length);
+    
+    // 顯示關鍵欄位的標題
+    console.log('關鍵欄位資訊:', {
+        'C欄位(料號)': `索引${partNumberIndex}: ${headers[partNumberIndex]}`,
+        'D欄位(版本)': `索引${versionIndex}: ${headers[versionIndex]}`,
+        'M欄位(PO單號)': `索引${poNumberIndex}: ${headers[poNumberIndex]}`,
+        'AM欄位(MIC需求起日)': `索引${micStartDateIndex}: ${headers[micStartDateIndex]}`,
+        '數量欄位': `索引${quantityIndex}: ${headers[quantityIndex]}`,
+        'MIC需求訖日': `索引${micEndDateIndex}: ${headers[micEndDateIndex]}`
+    });
+
+    if (micStartDateIndex === -1) {
+        alert('找不到日期相關欄位，請確認Excel檔案包含日期資訊');
+        return { matchedResults, unMatchedResults };
+    }
+
+    // 搜尋資料
+    let totalRows = 0;
+    let matchedRows = 0;
+    let unMatchedRows = 0;
+    let dateMatchCount = 0; // 統計有多少筆資料有日期
+    
+    console.log('開始搜尋資料...');
+    console.log('Excel總行數:', excelData.length);
+    console.log('搜尋日期範圍:', { startDate, endDate });
+    
+    for (let i = 1; i < excelData.length; i++) {
+        const row = excelData[i];
+        if (!row || row.length === 0) continue;
+        
+        totalRows++;
+        
+        let micStartDate = '';
+        if (micStartDateIndex >= 0 && row[micStartDateIndex]) {
+            micStartDate = convertExcelDate(row[micStartDateIndex]);
+            if (micStartDate) dateMatchCount++;
+        }
+        
+        // 建立基本項目資料
+        const item = {
+            partNumber: row[partNumberIndex] || '',
+            version: row[versionIndex] || '',
+            quantity: row[quantityIndex] || '',
+            poNumber: row[poNumberIndex] || '',
+            micStartDate: micStartDate,
+            micEndDate: micEndDateIndex >= 0 ? convertExcelDate(row[micEndDateIndex]) : '',
+            rowIndex: i
+        };
+        
+        // 檢查是否有基本資料（料號或PO單號）
+        if (!item.partNumber && !item.poNumber) {
+            continue; // 跳過空資料行
+        }
+        
+        // 除錯：顯示前10筆有日期的資料
+        if (micStartDate && dateMatchCount <= 10) {
+            console.log(`第${i}行有日期資料:`, {
+                行號: i,
+                料號: row[2],
+                PO單號: row[12],
+                AM欄位原始值: row[38],
+                轉換後日期: micStartDate,
+                搜尋範圍: `${startDate} 到 ${endDate}`,
+                是否符合: isDateInRange(micStartDate, startDate, endDate)
+            });
+        }
+        
+        // 檢查日期是否在搜尋範圍內
+        if (micStartDate && isDateInRange(micStartDate, startDate, endDate)) {
+            matchedRows++;
+            matchedResults.push(item);
+            
+            // 除錯：顯示匹配的資料
+            console.log(`找到匹配第${matchedRows}筆 (行${i}):`, item);
+        } else if (item.partNumber || item.poNumber) {
+            // 有料號或PO單號但日期不符合條件的資料
+            unMatchedRows++;
+            unMatchedResults.push(item);
+        }
+    }
+    
+    console.log(`總共處理 ${totalRows} 行資料`);
+    console.log(`符合日期條件: ${matchedRows} 筆`);
+    console.log(`未符合日期條件: ${unMatchedRows} 筆`);
+    
+    // 合併相同料號和PO單號的資料，數量加總
+    const mergedMatchedResults = mergeResultsByPartAndPO(matchedResults);
+    const mergedUnMatchedResults = mergeResultsByPartNumber(unMatchedResults); // 只按料號合併
+    
+    console.log(`合併後 - 符合條件: ${mergedMatchedResults.length} 筆, 未符合條件: ${mergedUnMatchedResults.length} 筆`);
+    
+    allResults = mergedMatchedResults;
+    unPickedResults = mergedUnMatchedResults;
+    
+    return { 
+        matchedResults: mergedMatchedResults, 
+        unMatchedResults: mergedUnMatchedResults 
+    };
+}
+
+// 合併相同料號和PO單號的資料，數量加總
+
+// 合併相同料號和PO單號的資料，數量加總
+function mergeResultsByPartAndPO(results) {
+    const mergedMap = new Map();
+    
+    results.forEach(item => {
+        // 建立唯一鍵：料號 + PO單號
+        const key = `${item.partNumber}_${item.poNumber}`;
+        
+        if (mergedMap.has(key)) {
+            // 如果已存在，數量加總
+            const existing = mergedMap.get(key);
+            const existingQty = parseFloat(existing.quantity) || 0;
+            const currentQty = parseFloat(item.quantity) || 0;
+            
+            existing.quantity = (existingQty + currentQty).toString();
+            
+            // 更新日期範圍（取較早的起日和較晚的訖日）
+            if (item.micStartDate && (!existing.micStartDate || item.micStartDate < existing.micStartDate)) {
+                existing.micStartDate = item.micStartDate;
+            }
+            if (item.micEndDate && (!existing.micEndDate || item.micEndDate > existing.micEndDate)) {
+                existing.micEndDate = item.micEndDate;
+            }
+            
+            console.log(`合併資料: ${item.partNumber} + ${item.poNumber}, 數量: ${existingQty} + ${currentQty} = ${existing.quantity}`);
+        } else {
+            // 如果不存在，新增
+            mergedMap.set(key, { ...item });
+        }
+    });
+    
+    return Array.from(mergedMap.values());
+}
+
+// 合併相同料號的資料，只保留料號和數量加總（用於未撿貨產品）
+function mergeResultsByPartNumber(results) {
+    const mergedMap = new Map();
+    
+    results.forEach(item => {
+        // 使用料號+版本作為鍵來合併
+        const key = `${item.partNumber}_${item.version || ''}`;
+        
+        // 跳過沒有料號的項目
+        if (!item.partNumber || item.partNumber.trim() === '') {
+            return;
+        }
+        
+        if (mergedMap.has(key)) {
+            // 如果已存在，數量加總
+            const existing = mergedMap.get(key);
+            const existingQty = parseFloat(existing.quantity) || 0;
+            const currentQty = parseFloat(item.quantity) || 0;
+            
+            existing.quantity = (existingQty + currentQty).toString();
+            
+            console.log(`合併料號+版本: ${item.partNumber} ${item.version || ''}, 數量: ${existingQty} + ${currentQty} = ${existing.quantity}`);
+        } else {
+            // 如果不存在，新增（保留料號、版本和數量）
+            mergedMap.set(key, {
+                partNumber: item.partNumber,
+                version: item.version,
+                quantity: item.quantity || '0'
+            });
+        }
+    });
+    
+    return Array.from(mergedMap.values());
+}
+
+// 顯示未撿貨產品
+function displayUnPickedResults(results) {
+    unPickedBody.innerHTML = '';
+    
+    // 更新結果筆數顯示
+    const unPickedCountElement = document.getElementById('unPickedCount');
+    if (unPickedCountElement) {
+        unPickedCountElement.textContent = `(共有 ${results.length} 筆資料)`;
+    }
+    
+    if (results.length === 0) {
+        unPickedBody.innerHTML = '<tr><td colspan="2">沒有其他未撿貨的資料</td></tr>';
+        return;
+    }
+    
+    results.forEach((item, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${`${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim()}</td>
+            <td>${item.quantity || ''}</td>
+        `;
+        unPickedBody.appendChild(row);
+    });
+    
+    console.log('未撿貨產品顯示完成，共', results.length, '筆資料');
+}
+
+// 全選未撿貨產品並直接匯出
+function selectAllUnPickedItems() {
+    if (!unPickedResults || unPickedResults.length === 0) {
+        alert('沒有未撿貨產品可以匯出');
+        return;
+    }
+    
+    if (confirm(`確定要匯出所有 ${unPickedResults.length} 筆未撿貨產品嗎？`)) {
+        exportResults(unPickedResults, '未撿貨產品');
+    }
+}
+
+// 轉換Excel日期格式
+function convertExcelDate(excelDate) {
+    if (!excelDate && excelDate !== 0) return '';
+    
+    console.log('日期轉換:', { 原始值: excelDate, 類型: typeof excelDate });
+    
+    // 如果是Excel的數字日期格式（最常見的情況）
+    if (typeof excelDate === 'number') {
+        // 使用更準確的Excel日期轉換
+        // Excel的基準：1900年1月1日是數字1
+        // 但要考慮Excel的1900年閏年錯誤
+        
+        // 直接使用標準公式：Excel日期 - 25569 = Unix天數（從1970-01-01開始）
+        // 25569 = 從1900-01-01到1970-01-01的天數
+        const unixDays = excelDate - 25569;
+        const resultDate = new Date(unixDays * 24 * 60 * 60 * 1000);
+        
+        const result = resultDate.toISOString().split('T')[0];
+        
+        console.log('數字日期轉換:', { 
+            Excel數字: excelDate, 
+            Unix天數: unixDays,
+            計算結果: result,
+            resultDate: resultDate
+        });
+        return result;
+    }
+    
+    // 如果已經是字串格式的日期
+    if (typeof excelDate === 'string') {
+        // 移除可能的時間部分，只保留日期
+        let dateStr = excelDate.trim().split(' ')[0];
+        
+        console.log('處理字串日期:', dateStr);
+        
+        // 如果字串看起來像數字，嘗試當作Excel數字日期處理
+        if (/^\d+(\.\d+)?$/.test(dateStr)) {
+            const numDate = parseFloat(dateStr);
+            console.log('字串數字轉換為數字:', numDate);
+            return convertExcelDate(numDate);
+        }
+        
+        // 嘗試解析各種日期格式
+        let date;
+        
+        // 處理 2025/9/4 或 2025/09/09 格式
+        if (dateStr.includes('/')) {
+            const parts = dateStr.split('/');
+            if (parts.length === 3) {
+                const year = parseInt(parts[0]);
+                const month = parseInt(parts[1]) - 1; // JavaScript月份從0開始
+                const day = parseInt(parts[2]);
+                date = new Date(year, month, day);
+                console.log('斜線日期解析:', { parts, year, month: month+1, day, result: date });
+            }
+        }
+        // 處理 2025-09-09 格式
+        else if (dateStr.includes('-')) {
+            date = new Date(dateStr);
+            console.log('橫線日期解析:', { input: dateStr, result: date });
+        }
+        // 處理 20250909 數字字串格式
+        else if (/^\d{8}$/.test(dateStr)) {
+            const year = parseInt(dateStr.substring(0, 4));
+            const month = parseInt(dateStr.substring(4, 6)) - 1;
+            const day = parseInt(dateStr.substring(6, 8));
+            date = new Date(year, month, day);
+            console.log('8位數字解析:', { input: dateStr, year, month: month+1, day, result: date });
+        }
+        // 其他格式嘗試直接解析
+        else {
+            date = new Date(dateStr);
+            console.log('直接解析:', { input: dateStr, result: date });
+        }
+        
+        if (!isNaN(date.getTime())) {
+            const result = date.toISOString().split('T')[0];
+            console.log('字串日期轉換成功:', { 輸入: excelDate, 輸出: result });
+            return result;
+        }
+        
+        console.log('字串日期轉換失敗:', excelDate);
+        return dateStr; // 如果轉換失敗，返回原始字串
+    }
+    
+    console.log('無法轉換的日期格式:', excelDate);
+    return '';
+}
+
+// 檢查日期是否在範圍內
+function isDateInRange(targetDate, startDate, endDate) {
+    const target = new Date(targetDate);
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    
+    return target >= start && target <= end;
+}
+
+// 顯示搜尋結果
+function displaySearchResults(results) {
+    searchResultsBody.innerHTML = '';
+    
+    // 更新結果筆數顯示
+    const resultCountElement = document.getElementById('resultCount');
+    if (resultCountElement) {
+        resultCountElement.textContent = `(共有 ${results.length} 筆資料)`;
+    }
+    
+    if (results.length === 0) {
+        searchResultsBody.innerHTML = '<tr><td colspan="6">沒有找到符合條件的資料</td></tr>';
+        return;
+    }
+    
+    results.forEach((item, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${item.partNumber || ''}</td>
+            <td>${item.version || ''}</td>
+            <td>${item.quantity || ''}</td>
+            <td>${item.poNumber || ''}</td>
+            <td>${item.micStartDate || ''}</td>
+            <td>${item.micEndDate || ''}</td>
+        `;
+        searchResultsBody.appendChild(row);
+    });
+    
+    console.log('搜尋結果顯示完成，共', results.length, '筆資料');
+}
+
+// 全選搜尋結果
+function selectAllItems() {
+    if (!allResults || allResults.length === 0) {
+        alert('沒有搜尋結果可以選擇');
+        return;
+    }
+    
+    alert(`已選擇所有 ${allResults.length} 筆搜尋結果，請點擊「匯出撿貨產品」進行匯出`);
+}
+
+// 全選未撿貨產品
+function selectAllUnPickedItems() {
+    if (!unPickedResults || unPickedResults.length === 0) {
+        alert('沒有未撿貨產品可以選擇');
+        return;
+    }
+    
+    alert(`已選擇所有 ${unPickedResults.length} 筆未撿貨產品，請點擊「匯出未撿貨產品」進行匯出`);
+}
+
+// 匯出撿貨產品
+function exportPickedItems() {
+    if (!allResults || allResults.length === 0) {
+        alert('沒有搜尋結果可以匯出');
+        return;
+    }
+    
+    if (confirm(`確定要匯出所有 ${allResults.length} 筆撿貨產品嗎？`)) {
+        exportResults(allResults, '撿貨產品');
+    }
+}
+
+// 匯出未撿貨產品
+function exportUnPickedItems() {
+    if (!unPickedResults || unPickedResults.length === 0) {
+        alert('沒有未撿貨產品可以匯出');
+        return;
+    }
+    
+    if (confirm(`確定要匯出所有 ${unPickedResults.length} 筆未撿貨產品嗎？`)) {
+        exportResults(unPickedResults, '未撿貨產品');
+    }
+}
+
+// 匯出資料
+function exportResults(items, type) {
+    // 檢查是否為新的一天
+    const currentDate = new Date();
+    const year = currentDate.getFullYear().toString(); 
+    const month = (currentDate.getMonth() + 1).toString().padStart(2, '0'); 
+    const day = currentDate.getDate().toString().padStart(2, '0'); 
+    const today = year + month + day; 
+    
+    // 如果是新的一天，重置資料
+    if (dailyExportData.date !== today) {
+        dailyExportData = {
+            date: today,
+            pickedItems: [],
+            unPickedItems: []
+        };
+    }
+    
+    // 將新資料加入當天的累積資料
+    if (type === '未撿貨產品') {
+        items.forEach(item => {
+            dailyExportData.unPickedItems.push({
+                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
+                quantity: item.quantity || ''
+            });
+        });
+    } else {
+        items.forEach(item => {
+            dailyExportData.pickedItems.push({
+                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
+                quantity: item.quantity || '',
+                poNumber: item.poNumber || '',
+                micStartDate: item.micStartDate || '',
+                micEndDate: item.micEndDate || ''
+            });
+        });
+    }
+    
+    // 產生完整的Excel檔案
+    generateDailyExcelFile();
+    
+    console.log(`加入 ${items.length} 筆${type}到當天匯出資料`);
+    alert(`已加入 ${items.length} 筆${type}到當天匯出檔案！`);
+}
+
+// 產生當天完整的Excel檔案
+function generateDailyExcelFile() {
+    const wb = XLSX.utils.book_new();
+    
+    // 如果有撿貨產品資料，建立撿貨清單工作表
+    if (dailyExportData.pickedItems.length > 0) {
+        const pickedData = [
+            ['料號', '數量', 'PO單號', 'MIC需求起日', 'MIC需求訖日'], // 標題列
+            ...dailyExportData.pickedItems.map(item => [
+                item.partNumber,
+                item.quantity,
+                item.poNumber,
+                item.micStartDate,
+                item.micEndDate
+            ])
+        ];
+        
+        const pickedWs = XLSX.utils.aoa_to_sheet(pickedData);
+        
+        // 設定撿貨產品欄寬
+        pickedWs['!cols'] = [
+            { wch: 30 }, // 料號欄寬
+            { wch: 10 }, // 數量欄寬
+            { wch: 20 }, // PO單號欄寬
+            { wch: 15 }, // MIC需求起日欄寬
+            { wch: 15 }  // MIC需求訖日欄寬
+        ];
+        
+        applyExcelStyles(pickedWs, pickedData.length, 5);
+        XLSX.utils.book_append_sheet(wb, pickedWs, "FS撿貨清單");
+    }
+    
+    // 如果有未撿貨產品資料，建立未撿貨總表工作表
+    if (dailyExportData.unPickedItems.length > 0) {
+        const unPickedData = [
+            ['料號', '數量'], // 標題列
+            ...dailyExportData.unPickedItems.map(item => [
+                item.partNumber,
+                item.quantity
+            ])
+        ];
+        
+        const unPickedWs = XLSX.utils.aoa_to_sheet(unPickedData);
+        
+        // 設定未撿貨產品欄寬
+        unPickedWs['!cols'] = [
+            { wch: 30 }, // 料號欄寬
+            { wch: 10 }  // 數量欄寬
+        ];
+        
+        applyExcelStyles(unPickedWs, unPickedData.length, 2);
+        XLSX.utils.book_append_sheet(wb, unPickedWs, "未撿貨總表");
+    }
+    
+    // 設定工作簿屬性
+    wb.Props = {
+        Title: "FS撊貨清單",
+        Subject: "FS撿貨資料",
+        Author: "FS撿貨系統",
+        CreatedDate: new Date()
+    };
+    
+    wb.Workbook = {
+        Views: [{
+            RTL: false
+        }]
+    };
+    
+    // 產生檔名
+    const filename = `FS_撿貨清單_${dailyExportData.date}.xlsx`;
+    
+    // 下載檔案
+    XLSX.writeFile(wb, filename, {
+        bookType: 'xlsx',
+        type: 'buffer',
+        cellStyles: true,
+        sheetStubs: false
+    });
+}
+
+// 應用Excel樣式的輔助函數
+function applyExcelStyles(ws, rowCount, colCount) {
+    // 設定列高(所有列都設為25)
+    ws['!rows'] = [];
+    for (let i = 0; i < rowCount; i++) {
+        ws['!rows'][i] = { hpt: 25 }; // 列高25
+    }
+    
+    // 建立字體樣式物件
+    const styleObj = {
+        font: {
+            name: "Cambria",
+            sz: 14,
+            bold: false
+        },
+        alignment: {
+            vertical: "center",
+            horizontal: "left"
+        }
+    };
+    
+    // 對每個儲存格應用字體樣式
+    const cellRange = XLSX.utils.decode_range(ws['!ref']);
+    for (let row = cellRange.s.r; row <= cellRange.e.r; row++) {
+        for (let col = cellRange.s.c; col <= cellRange.e.c; col++) {
+            const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+            if (!ws[cellAddress]) continue;
+            
+            // 初始化儲存格樣式
+            if (!ws[cellAddress].s) {
+                ws[cellAddress].s = {};
+            }
+            
+            // 應用字體設定
+            ws[cellAddress].s = {
+                ...ws[cellAddress].s,
+                ...styleObj
+            };
+        }
+    }
+}

@@ -1,0 +1,989 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background-color: #f5f5f5;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+    margin-top: 10px; /* 減少上邊距，置頂 */
+    margin-bottom: 20px; /* 減少下邊距 */
+    font-size: 24px; /* 減小字體大小 */
+}
+
+.upload-section, .search-section {
+    margin-bottom: 30px;
+    max-width: 250px; /* 縮小一半：500px -> 250px */
+}
+
+/* 頂部區域水平排列 */
+.top-section {
+    display: flex;
+    gap: 30px; /* 兩個區域之間的間距 */
+    align-items: flex-start; /* 頂部對齊 */
+    margin-bottom: 30px;
+    flex-wrap: wrap; /* 在小螢幕上允許換行 */
+}
+
+.top-section .upload-section,
+.top-section .search-section {
+    margin-bottom: 0; /* 移除個別的下邊距，由容器統一管理 */
+    flex: 0 0 auto; /* 不要自動伸縮 */
+}
+
+.top-section .search-section {
+    max-width: 400px; /* 搜尋區域需要更多寬度來容納日期輸入 */
+}
+
+label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    text-align: left; /* 確保文字靠左對齊 */
+}
+
+/* 特別針對上傳區域的標籤對齊 */
+.upload-section label {
+    margin-left: 0; /* 確保與檔案選擇框左邊對齊 */
+    padding-left: 0; /* 移除任何左邊距 */
+}
+
+input[type="file"], input[type="text"] {
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+    max-width: 400px; /* 限制輸入框寬度 */
+}
+
+input[type="file"] {
+    width: auto; /* 讓檔案選擇器自動調整寬度 */
+    padding: 8px; /* 調整內邊距 */
+    font-size: 14px; /* 調整字體大小與標籤一致 */
+    height: auto; /* 讓高度自動調整 */
+    min-height: 32px; /* 調整最小高度 */
+    margin-left: 0; /* 確保沒有左邊距 */
+    box-sizing: border-box; /* 確保padding不會影響對齊 */
+}
+
+.search-input-group {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.search-input-group input[type="text"] {
+    flex: 1;
+}
+
+.search-btn {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.search-btn:hover {
+    background-color: #0056b3;
+}
+
+.search-results {
+    margin-top: 10px;
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.search-item {
+    border: 1px solid #ddd;
+    padding: 10px;
+    margin: 5px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+}
+
+.search-item:hover {
+    background-color: #f5f5f5;
+}
+
+.add-btn {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    padding: 5px 15px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.add-btn:hover {
+    background-color: #0056b3;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: center;
+}
+
+th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+}
+
+.selected-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.selected-table th,
+.selected-table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+
+.selected-table th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+}
+
+.selected-table tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+.quantity-input {
+    width: 60px;
+    padding: 4px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+}
+
+.remove-btn {
+    background-color: #dc3545;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.remove-btn:hover {
+    background-color: #c82333;
+}
+
+.export-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    margin-top: 20px;
+}
+
+.export-btn:hover {
+    background-color: #218838;
+}
+
+/* 上傳區域樣式 */
+.upload-section {
+    background-color: #f8f9fa;
+    border: 2px dashed #007bff;
+    border-radius: 10px;
+    padding: 15px; /* 縮小一半：30px -> 15px */
+    text-align: center;
+    margin-bottom: 15px; /* 縮小一半：30px -> 15px */
+    max-width: 250px; /* 限制寬度為原本的一半：500px -> 250px */
+    transition: all 0.3s ease;
+}
+
+.upload-section:hover {
+    background-color: #e9ecef;
+    border-color: #0056b3;
+}
+
+.upload-section.dragover {
+    background-color: #d4edda;
+    border-color: #28a745;
+}
+
+.upload-btn {
+    background-color: #007bff;
+    color: white;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    cursor: pointer;
+    margin: 10px;
+    transition: background-color 0.3s;
+}
+
+.upload-btn:hover {
+    background-color: #0056b3;
+}
+
+/* 狀態信息卡片 */
+.status-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.status-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.status-card h3 {
+    margin: 0 0 10px 0;
+    font-size: 24px;
+}
+
+.status-card p {
+    margin: 0;
+    font-size: 14px;
+}
+
+/* 訊息樣式 */
+.error-log {
+    background-color: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+    padding: 15px;
+    border-radius: 5px;
+    margin: 15px 0;
+}
+
+.success-log {
+    background-color: #d4edda;
+    border: 1px solid #c3e6cb;
+    color: #155724;
+    padding: 15px;
+    border-radius: 5px;
+    margin: 15px 0;
+}
+
+/* 搜尋區域樣式 */
+.search-section {
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+
+.additional-filters {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #dee2e6;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 15px;
+    align-items: end;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.filter-group label {
+    margin-bottom: 5px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.filter-group input {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+/* 日期搜尋區域樣式 */
+.date-search-group {
+    display: flex;
+    gap: 10px; /* 縮小間距讓元素更緊湊 */
+    align-items: end;
+    flex-wrap: nowrap; /* 不允許換行，讓按鈕跟在同一行 */
+    margin-bottom: 20px;
+}
+
+.date-input-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+}
+
+.date-input-group label {
+    margin-bottom: 5px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.date-input-group input[type="date"] {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+/* 按鈕樣式 */
+.btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    margin: 2px;
+    transition: all 0.3s ease;
+}
+
+.btn-primary { 
+    background-color: #007bff; 
+    color: white; 
+}
+
+.btn-primary:hover { 
+    background-color: #0056b3; 
+}
+
+.btn-success { 
+    background-color: #28a745; 
+    color: white; 
+}
+
+.btn-success:hover { 
+    background-color: #218838; 
+}
+
+.btn-warning { 
+    background-color: #ffc107; 
+    color: #212529; 
+}
+
+.btn-warning:hover { 
+    background-color: #e0a800; 
+}
+
+.btn-danger { 
+    background-color: #dc3545; 
+    color: white; 
+}
+
+.btn-danger:hover { 
+    background-color: #c82333; 
+}
+
+.btn-secondary { 
+    background-color: #6c757d; 
+    color: white; 
+}
+
+.btn-secondary:hover { 
+    background-color: #5a6268; 
+}
+
+/* 結果區域樣式 */
+.results-section, .selected-items-section {
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+
+.results-actions, .selected-actions {
+    margin-bottom: 15px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.table-container {
+    overflow-x: auto;
+    max-height: 280px; /* 調整為顯示約8筆資料 */
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+#resultsTable, #selectedTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+#resultsTable th, #selectedTable th {
+    position: sticky;
+    top: 0;
+    background-color: #f8f9fa;
+    font-weight: bold;
+    padding: 12px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 14px;
+    white-space: nowrap;
+    z-index: 10;
+}
+
+#resultsTable td, #selectedTable td {
+    padding: 10px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 13px;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#resultsTable tbody tr:nth-child(even), 
+#selectedTable tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#resultsTable tbody tr:hover, 
+#selectedTable tbody tr:hover {
+    background-color: #e3f2fd;
+}
+
+/* 選擇按鈕樣式 */
+.select-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.select-btn:hover {
+    background-color: #218838;
+}
+
+.selected-btn {
+    background-color: #6c757d;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: not-allowed;
+    font-size: 12px;
+}
+
+.remove-btn {
+    background-color: #dc3545;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.remove-btn:hover {
+    background-color: #c82333;
+}
+
+/* 複選框樣式 */
+.checkbox-cell {
+    width: 40px;
+    text-align: center;
+}
+
+.checkbox-cell input[type="checkbox"] {
+    transform: scale(1.2);
+    margin: 0;
+}
+
+/* 響應式設計 */
+@media (max-width: 768px) {
+    .additional-filters {
+        grid-template-columns: 1fr;
+    }
+    
+    .date-search-group {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .results-actions, .selected-actions {
+        flex-direction: column;
+    }
+    
+    .results-actions button, .selected-actions button {
+        width: 100%;
+    }
+}
+
+/* 日期搜尋區域樣式 */
+.date-search-group {
+    display: flex;
+    gap: 20px;
+    align-items: end;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.date-input-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+}
+
+.date-input-group label {
+    margin-bottom: 5px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.date-input-group input[type="date"] {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+/* 結果區域樣式 */
+.results-section, .selected-items-section {
+    margin-top: 30px;
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.table-container {
+    overflow-x: auto;
+    max-height: 280px; /* 調整為顯示約8筆資料 */
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+#resultsTable, #selectedTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+#resultsTable th, #selectedTable th {
+    position: sticky;
+    top: 0;
+    background-color: #f8f9fa;
+    font-weight: bold;
+    padding: 12px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+#resultsTable td, #selectedTable td {
+    padding: 10px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 13px;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#resultsTable tbody tr:nth-child(even), 
+#selectedTable tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#resultsTable tbody tr:hover, 
+#selectedTable tbody tr:hover {
+    background-color: #e3f2fd;
+}
+
+/* 選擇按鈕樣式 */
+.select-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.select-btn:hover {
+    background-color: #218838;
+}
+
+.selected-btn {
+    background-color: #6c757d;
+    color: white;
+    border: none;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: not-allowed;
+    font-size: 12px;
+}
+
+/* 導航選單樣式 */
+.nav-tabs {
+    display: flex;
+    margin-bottom: 30px;
+    border-bottom: 2px solid #ddd;
+}
+
+.tab-btn {
+    background-color: #f8f9fa;
+    border: 1px solid #ddd;
+    border-bottom: none;
+    padding: 12px 24px;
+    cursor: pointer;
+    font-size: 16px;
+    margin-right: 5px;
+    border-radius: 4px 4px 0 0;
+    transition: background-color 0.3s;
+}
+
+.tab-btn:hover {
+    background-color: #e9ecef;
+}
+
+.tab-btn.active {
+    background-color: #007bff;
+    color: white;
+}
+
+/* 頁面內容樣式 */
+.page-content {
+    display: none;
+}
+
+.page-content.active {
+    display: block;
+}
+
+/* 對帳單搜尋區域樣式 */
+.statement-search-section {
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 30px;
+}
+
+.search-filters {
+    margin-top: 15px;
+}
+
+.filter-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    flex: 1;
+    min-width: 200px;
+}
+
+.filter-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.filter-group input, .filter-group select {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.filter-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.clear-btn {
+    background-color: #6c757d;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.clear-btn:hover {
+    background-color: #5a6268;
+}
+
+/* 對帳單結果區域樣式 */
+.statement-results {
+    background-color: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.results-summary {
+    padding: 15px 20px;
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+}
+
+.table-container {
+    overflow-x: auto;
+    max-height: 280px; /* 調整為顯示約8筆資料 */
+    overflow-y: auto;
+}
+
+#statementTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+#statementTable th {
+    position: sticky;
+    top: 0;
+    background-color: #f8f9fa;
+    font-weight: bold;
+    padding: 12px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+#statementTable td {
+    padding: 10px 8px;
+    border: 1px solid #ddd;
+    text-align: center;
+    font-size: 13px;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#statementTable tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#statementTable tbody tr:hover {
+    background-color: #e3f2fd;
+}
+
+/* 狀態標籤樣式 */
+.status-badge {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    display: inline-block;
+    min-width: 60px;
+}
+
+.status-pending {
+    background-color: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeaa7;
+}
+
+.status-shipped {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #a3d9a3;
+}
+
+.status-closed {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f1b9bc;
+}
+
+/* 響應式設計 */
+@media (max-width: 768px) {
+    .filter-row {
+        flex-direction: column;
+    }
+    
+    .filter-group {
+        min-width: 100%;
+    }
+    
+    .filter-actions {
+        flex-direction: column;
+    }
+    
+    .filter-actions button {
+        width: 100%;
+    }
+    
+    .results-summary {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .nav-tabs {
+        flex-direction: column;
+    }
+    
+    .tab-btn {
+        margin-right: 0;
+        margin-bottom: 5px;
+        border-radius: 4px;
+    }
+}
+
+.view-btn {
+    background-color: #17a2b8;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    margin-left: 10px;
+}
+
+.view-btn:hover {
+    background-color: #138496;
+}
+
+/* 未撿貨產品表格專用樣式 */
+#unPickedTable {
+    width: 100%; /* 表格寬度佔滿版面 */
+    border-collapse: collapse;
+    margin: 0;
+}
+
+#unPickedTable th,
+#unPickedTable td {
+    text-align: left; /* 文字靠左對齊 */
+    padding: 10px 8px;
+    border: 1px solid #ddd;
+    font-size: 13px;
+}
+
+#unPickedTable th {
+    background-color: #f8f9fa;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+#unPickedTable tbody tr:nth-child(even) {
+    background-color: #f9f9f9;
+}
+
+#unPickedTable tbody tr:hover {
+    background-color: #e3f2fd;
+}
+
+/* 未撿貨產品表格容器調整 */
+#unPickedResults .table-container {
+    overflow-x: auto;
+    max-height: 280px; /* 調整為顯示約8筆資料 */
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    width: 100%; /* 容器寬度佔滿整個區域，對齊按鈕 */
+}
+
+/* 搜尋按鈕群組專用樣式 */
+.search-button-group {
+    display: flex;
+    align-items: end; /* 與日期輸入框底部對齊 */
+}
+
+.search-button-group button {
+    padding: 8px 16px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    height: 34px; /* 與日期輸入框高度一致 */
+}
+
+.search-button-group button:hover {
+    background-color: #0056b3;
+}
+
+/* 調整MIC需求起日搜尋標題位置 */
+.search-section h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    text-align: left;
+}
+
+/* 覆蓋日期輸入組樣式，讓按鈕能跟在同一行 */
+.date-input-group {
+    min-width: 110px !important; /* 強制覆蓋，縮小寬度 */
+    flex-shrink: 0;
+}
+
+/* 覆蓋日期搜尋組樣式 */
+.date-search-group {
+    gap: 8px !important; /* 強制覆蓋，縮小間距 */
+    flex-wrap: nowrap !important; /* 強制不換行 */
+}
+
+/* 確保搜尋按鈕緊跟在結束日期後 */
+.search-button-group button {
+    white-space: nowrap; /* 按鈕文字不換行 */
+    flex-shrink: 0; /* 按鈕不會被擠壓 */
+}
+
+/* 搜尋結果表格料號欄位靠左對齊 */
+#searchResultsTable td:first-child {
+    text-align: left !important; /* 料號欄位(第一欄)靠左對齊 */
+}
+
+#searchResultsTable th:first-child {
+    text-align: left !important; /* 料號標題也靠左對齊 */
+}
