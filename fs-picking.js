@@ -16,7 +16,7 @@ let dailyExportData = {
 // DOM 元素
 let fileInput, inventoryFileInput, startDateInput, endDateInput, searchByDateBtn;
 let searchResultsBody, unPickedBody;
-let exportAllDataBtn;
+let exportAllDataBtn, analysisBtn;
 let uploadCountElement, inventoryCountElement;
 
 // 初始化
@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', function() {
     searchResultsBody = document.getElementById('searchResultsBody');
     unPickedBody = document.getElementById('unPickedBody');
     exportAllDataBtn = document.getElementById('exportAllDataBtn');
+    analysisBtn = document.getElementById('analysisBtn');
     uploadCountElement = document.getElementById('uploadCount');
     inventoryCountElement = document.getElementById('inventoryCount');
 
@@ -40,6 +41,7 @@ document.addEventListener('DOMContentLoaded', function() {
     inventoryFileInput.addEventListener('change', handleInventoryFileUpload);
     searchByDateBtn.addEventListener('click', handleDateSearch);
     exportAllDataBtn.addEventListener('click', exportAllPickingData);
+    analysisBtn.addEventListener('click', openAnalysisPage);
 
     // 設定預設日期為今天
     const today = new Date().toISOString().split('T')[0];
@@ -1085,5 +1087,38 @@ function applyExcelStyles(ws, rowCount, colCount) {
                 ...styleObj
             };
         }
+    }
+}
+
+// 開啟撿貨資料分析頁面
+function openAnalysisPage() {
+    // 檢查是否有搜尋結果
+    const hasPickedData = allResults && allResults.length > 0;
+    
+    if (!hasPickedData) {
+        alert('沒有搜尋結果可以分析，請先進行搜尋');
+        return;
+    }
+    
+    try {
+        // 只將搜尋結果資料存儲到localStorage
+        localStorage.setItem('fs_picked_data', JSON.stringify(allResults));
+        console.log('已儲存搜尋結果資料:', allResults.length, '筆');
+        
+        // 清除未撿貨產品資料（確保分析頁面不會載入）
+        localStorage.removeItem('fs_unpicked_data');
+        
+        // 儲存庫存資料供分析頁面使用
+        if (inventoryData && inventoryData.length > 0) {
+            localStorage.setItem('fs_inventory_data', JSON.stringify(inventoryData));
+            console.log('已儲存庫存資料:', inventoryData.length, '筆');
+        }
+        
+        // 開啟新頁面
+        window.open('picking-analysis.html', '_blank');
+        
+    } catch (error) {
+        console.error('儲存資料時發生錯誤:', error);
+        alert('開啟分析頁面時發生錯誤，請重試');
     }
 }
