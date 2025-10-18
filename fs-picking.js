@@ -16,7 +16,7 @@ let dailyExportData = {
 // DOM 元素
 let fileInput, inventoryFileInput, startDateInput, endDateInput, searchByDateBtn;
 let searchResultsBody, unPickedBody;
-let selectAllBtn, selectAllUnPickedBtn, exportPickedBtn, exportUnPickedBtn;
+let exportAllDataBtn;
 let uploadCountElement, inventoryCountElement;
 
 // 初始化
@@ -31,10 +31,7 @@ document.addEventListener('DOMContentLoaded', function() {
     searchByDateBtn = document.getElementById('searchByDateBtn');
     searchResultsBody = document.getElementById('searchResultsBody');
     unPickedBody = document.getElementById('unPickedBody');
-    selectAllBtn = document.getElementById('selectAllBtn');
-    selectAllUnPickedBtn = document.getElementById('selectAllUnPickedBtn');
-    exportPickedBtn = document.getElementById('exportPickedBtn');
-    exportUnPickedBtn = document.getElementById('exportUnPickedBtn');
+    exportAllDataBtn = document.getElementById('exportAllDataBtn');
     uploadCountElement = document.getElementById('uploadCount');
     inventoryCountElement = document.getElementById('inventoryCount');
 
@@ -42,41 +39,13 @@ document.addEventListener('DOMContentLoaded', function() {
     fileInput.addEventListener('change', handleFileUpload);
     inventoryFileInput.addEventListener('change', handleInventoryFileUpload);
     searchByDateBtn.addEventListener('click', handleDateSearch);
-    selectAllBtn.addEventListener('click', selectAllItems);
-    selectAllUnPickedBtn.addEventListener('click', selectAllUnPickedItems);
-    exportPickedBtn.addEventListener('click', exportPickedItems);
-    exportUnPickedBtn.addEventListener('click', exportUnPickedItems);
+    exportAllDataBtn.addEventListener('click', exportAllPickingData);
 
-    // 初始化頁面切換
-    initializePageNavigation();
-    
     // 設定預設日期為今天
     const today = new Date().toISOString().split('T')[0];
     startDateInput.value = today;
     endDateInput.value = today;
 });
-
-// 初始化頁面導航
-function initializePageNavigation() {
-    const shippingTab = document.getElementById('shippingTab');
-    const statementTab = document.getElementById('statementTab');
-    const shippingPage = document.getElementById('shippingPage');
-    const statementPage = document.getElementById('statementPage');
-
-    shippingTab.addEventListener('click', () => {
-        shippingTab.classList.add('active');
-        statementTab.classList.remove('active');
-        shippingPage.classList.add('active');
-        statementPage.classList.remove('active');
-    });
-
-    statementTab.addEventListener('click', () => {
-        statementTab.classList.add('active');
-        shippingTab.classList.remove('active');
-        statementPage.classList.add('active');
-        shippingPage.classList.remove('active');
-    });
-}
 
 // 處理檔案上傳
 function handleFileUpload(event) {
@@ -224,6 +193,70 @@ function updateInventoryStatus(file, statusText = null) {
         `;
         inventoryCountElement.style.color = '#007bff';
     }
+}
+
+// 獲取庫存數量
+function getInventoryQuantity(partNumber, version) {
+    if (!inventoryData || inventoryData.length === 0) {
+        return '無庫存資料';
+    }
+    
+    // 獲取庫存表標題行
+    const headers = inventoryData[0];
+    
+    // 尋找相關欄位索引
+    let partNumberIndex = -1;
+    let versionIndex = -1;
+    let quantityIndex = -1;
+    
+    headers.forEach((header, index) => {
+        const headerStr = String(header).toLowerCase().trim();
+        
+        // 料號欄位匹配
+        if (headerStr.includes('料號') || headerStr.includes('part') || 
+            headerStr.includes('item') || headerStr.includes('product')) {
+            partNumberIndex = index;
+        }
+        // 版本欄位匹配
+        else if (headerStr.includes('版本') || headerStr.includes('version') || 
+                 headerStr.includes('rev') || headerStr.includes('型號')) {
+            versionIndex = index;
+        }
+        // 庫存數量欄位匹配
+        else if (headerStr.includes('庫存') || headerStr.includes('inventory') || 
+                 headerStr.includes('stock') || headerStr.includes('現有量') ||
+                 headerStr.includes('可用量')) {
+            quantityIndex = index;
+        }
+    });
+    
+    if (partNumberIndex === -1 || quantityIndex === -1) {
+        return '無法匹配';
+    }
+    
+    // 搜尋匹配的庫存記錄
+    for (let i = 1; i < inventoryData.length; i++) {
+        const row = inventoryData[i];
+        if (!row || row.length === 0) continue;
+        
+        const inventoryPartNumber = String(row[partNumberIndex] || '').trim();
+        const inventoryVersion = versionIndex >= 0 ? String(row[versionIndex] || '').trim() : '';
+        
+        // 料號匹配
+        if (inventoryPartNumber === String(partNumber).trim()) {
+            // 如果有版本資料，也需要匹配版本
+            if (version && versionIndex >= 0) {
+                if (inventoryVersion === String(version).trim()) {
+                    return row[quantityIndex] || '0';
+                }
+            } else {
+                // 沒有版本資料或庫存表沒有版本欄位，只匹配料號
+                return row[quantityIndex] || '0';
+            }
+        }
+    }
+    
+    return '0';
 }
 
 // 處理日期搜尋
@@ -491,18 +524,6 @@ function displayUnPickedResults(results) {
     console.log('未撿貨產品顯示完成，共', results.length, '筆資料');
 }
 
-// 全選未撿貨產品並直接匯出
-function selectAllUnPickedItems() {
-    if (!unPickedResults || unPickedResults.length === 0) {
-        alert('沒有未撿貨產品可以匯出');
-        return;
-    }
-    
-    if (confirm(`確定要匯出所有 ${unPickedResults.length} 筆未撿貨產品嗎？`)) {
-        exportResults(unPickedResults, '未撿貨產品');
-    }
-}
-
 // 轉換Excel日期格式
 function convertExcelDate(excelDate) {
     if (!excelDate && excelDate !== 0) return '';
@@ -612,16 +633,19 @@ function displaySearchResults(results) {
     }
     
     if (results.length === 0) {
-        searchResultsBody.innerHTML = '<tr><td colspan="6">沒有找到符合條件的資料</td></tr>';
+        searchResultsBody.innerHTML = '<tr><td colspan="7">沒有找到符合條件的資料</td></tr>';
         return;
     }
     
     results.forEach((item, index) => {
         const row = document.createElement('tr');
+        const inventoryQty = getInventoryQuantity(item.partNumber, item.version);
+        
         row.innerHTML = `
             <td>${item.partNumber || ''}</td>
             <td>${item.version || ''}</td>
             <td>${item.quantity || ''}</td>
+            <td>${inventoryQty}</td>
             <td>${item.poNumber || ''}</td>
             <td>${item.micStartDate || ''}</td>
             <td>${item.micEndDate || ''}</td>
@@ -632,48 +656,87 @@ function displaySearchResults(results) {
     console.log('搜尋結果顯示完成，共', results.length, '筆資料');
 }
 
-// 全選搜尋結果
-function selectAllItems() {
-    if (!allResults || allResults.length === 0) {
-        alert('沒有搜尋結果可以選擇');
+// 匯出所有撿貨資訊（包含撿貨產品和未撿貨產品）
+function exportAllPickingData() {
+    // 檢查是否有資料可以匯出
+    const hasPickedData = allResults && allResults.length > 0;
+    const hasUnPickedData = unPickedResults && unPickedResults.length > 0;
+    
+    if (!hasPickedData && !hasUnPickedData) {
+        alert('沒有撿貨資料可以匯出，請先進行搜尋');
         return;
     }
     
-    alert(`已選擇所有 ${allResults.length} 筆搜尋結果，請點擊「匯出撿貨產品」進行匯出`);
-}
-
-// 全選未撿貨產品
-function selectAllUnPickedItems() {
-    if (!unPickedResults || unPickedResults.length === 0) {
-        alert('沒有未撿貨產品可以選擇');
-        return;
+    let message = '確定要匯出撿貨資訊嗎？\n\n';
+    if (hasPickedData) {
+        message += `撿貨產品：${allResults.length} 筆\n`;
+    }
+    if (hasUnPickedData) {
+        message += `未撿貨產品：${unPickedResults.length} 筆\n`;
     }
     
-    alert(`已選擇所有 ${unPickedResults.length} 筆未撿貨產品，請點擊「匯出未撿貨產品」進行匯出`);
-}
-
-// 匯出撿貨產品
-function exportPickedItems() {
-    if (!allResults || allResults.length === 0) {
-        alert('沒有搜尋結果可以匯出');
-        return;
-    }
-    
-    if (confirm(`確定要匯出所有 ${allResults.length} 筆撿貨產品嗎？`)) {
-        exportResults(allResults, '撿貨產品');
+    if (confirm(message)) {
+        exportCombinedResults();
     }
 }
 
-// 匯出未撿貨產品
-function exportUnPickedItems() {
-    if (!unPickedResults || unPickedResults.length === 0) {
-        alert('沒有未撿貨產品可以匯出');
-        return;
+// 匯出合併的撿貨資訊
+function exportCombinedResults() {
+    // 檢查是否為新的一天
+    const currentDate = new Date();
+    const year = currentDate.getFullYear().toString(); 
+    const month = (currentDate.getMonth() + 1).toString().padStart(2, '0'); 
+    const day = currentDate.getDate().toString().padStart(2, '0'); 
+    const today = year + month + day; 
+    
+    // 如果是新的一天，重置資料
+    if (dailyExportData.date !== today) {
+        dailyExportData = {
+            date: today,
+            pickedItems: [],
+            unPickedItems: []
+        };
     }
     
-    if (confirm(`確定要匯出所有 ${unPickedResults.length} 筆未撿貨產品嗎？`)) {
-        exportResults(unPickedResults, '未撿貨產品');
+    // 處理撿貨產品資料
+    if (allResults && allResults.length > 0) {
+        allResults.forEach(item => {
+            const partNumber = `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim();
+            const inventoryInfo = findInventoryInfo(item.partNumber || '');
+            
+            dailyExportData.pickedItems.push({
+                partNumber: partNumber,
+                quantity: item.quantity || '',
+                poNumber: item.poNumber || '',
+                micStartDate: item.micStartDate || '',
+                micEndDate: item.micEndDate || '',
+                chineseName: inventoryInfo.chineseName,
+                stockQuantity: inventoryInfo.stockQuantity
+            });
+        });
     }
+    
+    // 處理未撿貨產品資料
+    if (unPickedResults && unPickedResults.length > 0) {
+        unPickedResults.forEach(item => {
+            const inventoryInfo = findInventoryInfo(item.partNumber || '');
+            
+            dailyExportData.unPickedItems.push({
+                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
+                chineseName: inventoryInfo.chineseName,
+                quantity: item.quantity || '',
+                stockQuantity: inventoryInfo.stockQuantity,
+                poNumber: item.poNumber || ''
+            });
+        });
+    }
+    
+    // 產生完整的Excel檔案
+    generateDailyExcelFile();
+    
+    const totalItems = (allResults ? allResults.length : 0) + (unPickedResults ? unPickedResults.length : 0);
+    console.log(`匯出 ${totalItems} 筆撿貨資訊到Excel檔案`);
+    alert(`撿貨資訊匯出完成！\n撿貨產品：${allResults ? allResults.length : 0} 筆\n未撿貨產品：${unPickedResults ? unPickedResults.length : 0} 筆`);
 }
 
 // 從庫存表中查找產品資訊

@@ -14,7 +14,6 @@
         <!-- 導航選單 -->
         <div class="nav-tabs">
             <button id="shippingTab" class="tab-btn active">撿貨管理</button>
-            <button id="statementTab" class="tab-btn">資料瀏覽</button>
         </div>
         
         <!-- 撿貨管理頁面 -->
@@ -56,8 +55,7 @@
 
         <div id="searchResults" class="section">
             <h3 id="resultTitle">搜尋結果 <span id="resultCount"></span> 
-                <button id="selectAllBtn" style="margin-left: 20px; padding: 5px 10px; background-color: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer;">全選</button>
-                <button id="exportPickedBtn" style="margin-left: 10px; padding: 5px 10px; background-color: #17a2b8; color: white; border: none; border-radius: 3px; cursor: pointer;">匯出撿貨產品</button>
+                <button id="exportAllDataBtn" style="margin-left: 20px; padding: 5px 10px; background-color: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer;">匯出撿貨資訊</button>
             </h3>
             <div class="table-container">
                 <table id="searchResultsTable" class="data-table">
@@ -66,6 +64,7 @@
                             <th>料號</th>
                             <th>版本</th>
                             <th>數量</th>
+                            <th>庫存</th>
                             <th>PO單號</th>
                             <th>MIC需求起日</th>
                             <th>MIC需求訖日</th>
@@ -79,10 +78,7 @@
         </div>
 
         <div id="unPickedResults" class="section">
-            <h3 id="unPickedTitle">未撿貨產品 <span id="unPickedCount"></span> 
-                <button id="selectAllUnPickedBtn" style="margin-left: 20px; padding: 5px 10px; background-color: #28a745; color: white; border: none; border-radius: 3px; cursor: pointer;">全選</button>
-                <button id="exportUnPickedBtn" style="margin-left: 10px; padding: 5px 10px; background-color: #ffc107; color: black; border: none; border-radius: 3px; cursor: pointer;">匯出未撿貨產品</button>
-            </h3>
+            <h3 id="unPickedTitle">未撿貨產品 <span id="unPickedCount"></span></h3>
             <div class="table-container">
                 <table id="unPickedTable" class="data-table">
                     <thead>
@@ -100,30 +96,6 @@
                 </table>
             </div>
         </div>
-        </div>
-        
-        <!-- 資料瀏覽頁面 -->
-        <div id="statementPage" class="page-content">
-            <div class="statement-section">
-                <h3>撿貨資料瀏覽</h3>
-                <div class="table-container">
-                    <table id="statementTable" class="data-table">
-                        <thead>
-                            <tr>
-                                <th>項目</th>
-                                <th>數量</th>
-                                <th>日期</th>
-                                <th>備註</th>
-                            </tr>
-                        </thead>
-                        <tbody id="statementBody">
-                            <tr>
-                                <td colspan="4">目前沒有撿貨資料</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
         </div>
     </div>
 
