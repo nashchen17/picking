@@ -1,7 +1,8 @@
 // FS撿貨資料庫系統
 
 // 全域變數
-let excelData = [];
+let excelData = []; // 需求表資料
+let inventoryData = []; // 產品庫存表資料
 let allResults = [];
 let unPickedResults = []; // 未撿貨產品
 
@@ -13,9 +14,10 @@ let dailyExportData = {
 };
 
 // DOM 元素
-let fileInput, startDateInput, endDateInput, searchByDateBtn;
+let fileInput, inventoryFileInput, startDateInput, endDateInput, searchByDateBtn;
 let searchResultsBody, unPickedBody;
 let selectAllBtn, selectAllUnPickedBtn, exportPickedBtn, exportUnPickedBtn;
+let uploadCountElement, inventoryCountElement;
 
 // 初始化
 document.addEventListener('DOMContentLoaded', function() {
@@ -23,6 +25,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // 獲取DOM元素
     fileInput = document.getElementById('excelFile');
+    inventoryFileInput = document.getElementById('inventoryFile');
     startDateInput = document.getElementById('startDate');
     endDateInput = document.getElementById('endDate');
     searchByDateBtn = document.getElementById('searchByDateBtn');
@@ -32,9 +35,12 @@ document.addEventListener('DOMContentLoaded', function() {
     selectAllUnPickedBtn = document.getElementById('selectAllUnPickedBtn');
     exportPickedBtn = document.getElementById('exportPickedBtn');
     exportUnPickedBtn = document.getElementById('exportUnPickedBtn');
+    uploadCountElement = document.getElementById('uploadCount');
+    inventoryCountElement = document.getElementById('inventoryCount');
 
     // 綁定事件
     fileInput.addEventListener('change', handleFileUpload);
+    inventoryFileInput.addEventListener('change', handleInventoryFileUpload);
     searchByDateBtn.addEventListener('click', handleDateSearch);
     selectAllBtn.addEventListener('click', selectAllItems);
     selectAllUnPickedBtn.addEventListener('click', selectAllUnPickedItems);
@@ -75,9 +81,13 @@ function initializePageNavigation() {
 // 處理檔案上傳
 function handleFileUpload(event) {
     const file = event.target.files[0];
-    if (!file) return;
+    if (!file) {
+        updateUploadStatus(null);
+        return;
+    }
 
     console.log('開始載入檔案:', file.name);
+    updateUploadStatus(file, '載入中...');
     
     const reader = new FileReader();
     reader.onload = function(e) {
@@ -99,15 +109,121 @@ function handleFileUpload(event) {
             console.log('總行數:', excelData.length);
             console.log('總欄位數:', excelData[0] ? excelData[0].length : 0);
             
+            updateUploadStatus(file, `成功載入 ${excelData.length} 筆資料`);
             alert(`檔案載入成功！共載入 ${excelData.length} 行資料`);
             
         } catch (error) {
             console.error('檔案讀取錯誤:', error);
+            updateUploadStatus(file, '載入失敗');
             alert('檔案讀取失敗，請確認檔案格式正確');
         }
     };
     
     reader.readAsArrayBuffer(file);
+}
+
+// 更新上傳狀態顯示
+function updateUploadStatus(file, statusText = null) {
+    if (!file) {
+        uploadCountElement.textContent = '未選擇任何檔案';
+        uploadCountElement.style.color = '#666';
+        return;
+    }
+    
+    if (statusText) {
+        uploadCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>狀態:</strong> ${statusText}
+        `;
+        
+        if (statusText.includes('成功')) {
+            uploadCountElement.style.color = '#28a745';
+        } else if (statusText.includes('失敗')) {
+            uploadCountElement.style.color = '#dc3545';
+        } else {
+            uploadCountElement.style.color = '#007bff';
+        }
+    } else {
+        uploadCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>大小:</strong> ${(file.size / 1024).toFixed(2)} KB
+        `;
+        uploadCountElement.style.color = '#007bff';
+    }
+}
+
+// 處理庫存表檔案上傳
+function handleInventoryFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) {
+        updateInventoryStatus(null);
+        return;
+    }
+
+    console.log('開始載入庫存表檔案:', file.name);
+    updateInventoryStatus(file, '載入中...');
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            
+            // 取得第一個工作表
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            
+            // 轉換為JSON格式
+            inventoryData = XLSX.utils.sheet_to_json(worksheet, { 
+                header: 1,
+                defval: '' // 空白儲存格設為空字串
+            });
+            
+            console.log('庫存表檔案載入成功');
+            console.log('庫存表總行數:', inventoryData.length);
+            console.log('庫存表總欄位數:', inventoryData[0] ? inventoryData[0].length : 0);
+            
+            updateInventoryStatus(file, `成功載入 ${inventoryData.length} 筆庫存資料`);
+            alert(`庫存表載入成功！共載入 ${inventoryData.length} 行資料`);
+            
+        } catch (error) {
+            console.error('庫存表檔案讀取錯誤:', error);
+            updateInventoryStatus(file, '載入失敗');
+            alert('庫存表檔案讀取失敗，請確認檔案格式正確');
+        }
+    };
+    
+    reader.readAsArrayBuffer(file);
+}
+
+// 更新庫存表上傳狀態顯示
+function updateInventoryStatus(file, statusText = null) {
+    if (!file) {
+        inventoryCountElement.textContent = '未選擇任何檔案';
+        inventoryCountElement.style.color = '#666';
+        return;
+    }
+    
+    if (statusText) {
+        inventoryCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>狀態:</strong> ${statusText}
+        `;
+        
+        if (statusText.includes('成功')) {
+            inventoryCountElement.style.color = '#28a745';
+        } else if (statusText.includes('失敗')) {
+            inventoryCountElement.style.color = '#dc3545';
+        } else {
+            inventoryCountElement.style.color = '#007bff';
+        }
+    } else {
+        inventoryCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>大小:</strong> ${(file.size / 1024).toFixed(2)} KB
+        `;
+        inventoryCountElement.style.color = '#007bff';
+    }
 }
 
 // 處理日期搜尋
@@ -549,6 +665,57 @@ function exportUnPickedItems() {
     }
 }
 
+// 從庫存表中查找產品資訊
+function findInventoryInfo(partNumber) {
+    if (!inventoryData || inventoryData.length === 0) {
+        return { chineseName: '', stockQuantity: '' };
+    }
+
+    // 找出庫存表的欄位索引
+    const headers = inventoryData[0];
+    let partNumberIndex = -1;
+    let chineseNameIndex = -1;
+    let stockQuantityIndex = -1;
+
+    // 尋找相關欄位
+    headers.forEach((header, index) => {
+        const headerStr = String(header).toLowerCase().trim();
+        
+        // 料號欄位匹配
+        if (headerStr.includes('料號') || headerStr.includes('part') || 
+            headerStr.includes('品號') || headerStr.includes('product')) {
+            partNumberIndex = index;
+        }
+        // 中文識別欄位匹配
+        else if (headerStr.includes('中文') || headerStr.includes('識別') || 
+                 headerStr.includes('品名') || headerStr.includes('描述') || 
+                 headerStr.includes('name') || headerStr.includes('description')) {
+            chineseNameIndex = index;
+        }
+        // 庫存量欄位匹配
+        else if (headerStr.includes('庫存') || headerStr.includes('存量') || 
+                 headerStr.includes('stock') || headerStr.includes('inventory') ||
+                 headerStr.includes('qty') || headerStr.includes('數量')) {
+            stockQuantityIndex = index;
+        }
+    });
+
+    // 搜尋匹配的料號
+    for (let i = 1; i < inventoryData.length; i++) {
+        const row = inventoryData[i];
+        const rowPartNumber = String(row[partNumberIndex] || '').trim();
+        
+        if (rowPartNumber && rowPartNumber === partNumber.trim()) {
+            return {
+                chineseName: String(row[chineseNameIndex] || '').trim(),
+                stockQuantity: String(row[stockQuantityIndex] || '').trim()
+            };
+        }
+    }
+
+    return { chineseName: '', stockQuantity: '' };
+}
+
 // 匯出資料
 function exportResults(items, type) {
     // 檢查是否為新的一天
@@ -570,19 +737,29 @@ function exportResults(items, type) {
     // 將新資料加入當天的累積資料
     if (type === '未撿貨產品') {
         items.forEach(item => {
+            const partNumber = `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim();
+            const inventoryInfo = findInventoryInfo(item.partNumber || '');
+            
             dailyExportData.unPickedItems.push({
-                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
-                quantity: item.quantity || ''
+                partNumber: partNumber,
+                quantity: item.quantity || '',
+                chineseName: inventoryInfo.chineseName,
+                stockQuantity: inventoryInfo.stockQuantity
             });
         });
     } else {
         items.forEach(item => {
+            const partNumber = `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim();
+            const inventoryInfo = findInventoryInfo(item.partNumber || '');
+            
             dailyExportData.pickedItems.push({
-                partNumber: `${item.partNumber || ''}  ${item.version ? `版本${item.version}` : ''}`.trim(),
+                partNumber: partNumber,
                 quantity: item.quantity || '',
                 poNumber: item.poNumber || '',
                 micStartDate: item.micStartDate || '',
-                micEndDate: item.micEndDate || ''
+                micEndDate: item.micEndDate || '',
+                chineseName: inventoryInfo.chineseName,
+                stockQuantity: inventoryInfo.stockQuantity
             });
         });
     }
@@ -601,10 +778,12 @@ function generateDailyExcelFile() {
     // 如果有撿貨產品資料，建立撿貨清單工作表
     if (dailyExportData.pickedItems.length > 0) {
         const pickedData = [
-            ['料號', '數量', 'PO單號', 'MIC需求起日', 'MIC需求訖日'], // 標題列
+            ['料號', '中文識別', '數量', '庫存量', 'PO單號', 'MIC需求起日', 'MIC需求訖日'], // 標題列
             ...dailyExportData.pickedItems.map(item => [
                 item.partNumber,
+                item.chineseName,
                 item.quantity,
+                item.stockQuantity,
                 item.poNumber,
                 item.micStartDate,
                 item.micEndDate
@@ -615,24 +794,28 @@ function generateDailyExcelFile() {
         
         // 設定撿貨產品欄寬
         pickedWs['!cols'] = [
-            { wch: 30 }, // 料號欄寬
+            { wch: 25 }, // 料號欄寬
+            { wch: 20 }, // 中文識別欄寬
             { wch: 10 }, // 數量欄寬
+            { wch: 10 }, // 庫存量欄寬
             { wch: 20 }, // PO單號欄寬
             { wch: 15 }, // MIC需求起日欄寬
             { wch: 15 }  // MIC需求訖日欄寬
         ];
         
-        applyExcelStyles(pickedWs, pickedData.length, 5);
+        applyExcelStyles(pickedWs, pickedData.length, 7);
         XLSX.utils.book_append_sheet(wb, pickedWs, "FS撿貨清單");
     }
     
     // 如果有未撿貨產品資料，建立未撿貨總表工作表
     if (dailyExportData.unPickedItems.length > 0) {
         const unPickedData = [
-            ['料號', '數量'], // 標題列
+            ['料號', '中文識別', '數量', '庫存量'], // 標題列
             ...dailyExportData.unPickedItems.map(item => [
                 item.partNumber,
-                item.quantity
+                item.chineseName,
+                item.quantity,
+                item.stockQuantity
             ])
         ];
         
@@ -640,11 +823,13 @@ function generateDailyExcelFile() {
         
         // 設定未撿貨產品欄寬
         unPickedWs['!cols'] = [
-            { wch: 30 }, // 料號欄寬
-            { wch: 10 }  // 數量欄寬
+            { wch: 25 }, // 料號欄寬
+            { wch: 20 }, // 中文識別欄寬
+            { wch: 10 }, // 數量欄寬
+            { wch: 10 }  // 庫存量欄寬
         ];
         
-        applyExcelStyles(unPickedWs, unPickedData.length, 2);
+        applyExcelStyles(unPickedWs, unPickedData.length, 4);
         XLSX.utils.book_append_sheet(wb, unPickedWs, "未撿貨總表");
     }
     

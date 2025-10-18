@@ -27,7 +27,7 @@ h1 {
 /* 頂部區域水平排列 */
 .top-section {
     display: flex;
-    gap: 30px; /* 兩個區域之間的間距 */
+    gap: 20px; /* 縮小間距以容納三個區域 */
     align-items: flex-start; /* 頂部對齊 */
     margin-bottom: 30px;
     flex-wrap: wrap; /* 在小螢幕上允許換行 */
@@ -227,6 +227,18 @@ th {
 .upload-section.dragover {
     background-color: #d4edda;
     border-color: #28a745;
+}
+
+.upload-status {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 12px;
+    text-align: left;
+    line-height: 1.4;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .upload-btn {

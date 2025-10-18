@@ -21,8 +21,19 @@
         <div id="shippingPage" class="page-content active">
         <div class="top-section">
             <div class="upload-section">
-                <label for="excelFile">上傳Excel檔案:</label>
+                <label for="excelFile">上傳需求表:</label>
                 <input type="file" id="excelFile" accept=".xlsx,.xls" />
+                <div class="upload-status">
+                    <span id="uploadCount">未選擇任何檔案</span>
+                </div>
+            </div>
+
+            <div class="upload-section">
+                <label for="inventoryFile">上傳產品庫存表:</label>
+                <input type="file" id="inventoryFile" accept=".xlsx,.xls" />
+                <div class="upload-status">
+                    <span id="inventoryCount">未選擇任何檔案</span>
+                </div>
             </div>
 
             <div class="search-section">
