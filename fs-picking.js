@@ -3,6 +3,7 @@
 // 全域變數
 let excelData = []; // 需求表資料
 let inventoryData = []; // 產品庫存表資料
+let dwgPriceData = []; // DWG價格檔案資料
 let allResults = [];
 let unPickedResults = []; // 未撿貨產品
 
@@ -14,10 +15,10 @@ let dailyExportData = {
 };
 
 // DOM 元素
-let fileInput, inventoryFileInput, startDateInput, endDateInput, searchByDateBtn;
+let fileInput, inventoryFileInput, dwgFileInput, startDateInput, endDateInput, searchByDateBtn;
 let searchResultsBody, unPickedBody;
 let exportAllDataBtn, analysisBtn;
-let uploadCountElement, inventoryCountElement;
+let uploadCountElement, inventoryCountElement, dwgCountElement;
 
 // 初始化
 document.addEventListener('DOMContentLoaded', function() {
@@ -26,6 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // 獲取DOM元素
     fileInput = document.getElementById('excelFile');
     inventoryFileInput = document.getElementById('inventoryFile');
+    dwgFileInput = document.getElementById('dwgFile');
     startDateInput = document.getElementById('startDate');
     endDateInput = document.getElementById('endDate');
     searchByDateBtn = document.getElementById('searchByDateBtn');
@@ -35,10 +37,12 @@ document.addEventListener('DOMContentLoaded', function() {
     analysisBtn = document.getElementById('analysisBtn');
     uploadCountElement = document.getElementById('uploadCount');
     inventoryCountElement = document.getElementById('inventoryCount');
+    dwgCountElement = document.getElementById('dwgCount');
 
     // 綁定事件
     fileInput.addEventListener('change', handleFileUpload);
     inventoryFileInput.addEventListener('change', handleInventoryFileUpload);
+    dwgFileInput.addEventListener('change', handleDwgFileUpload);
     searchByDateBtn.addEventListener('click', handleDateSearch);
     exportAllDataBtn.addEventListener('click', exportAllPickingData);
     analysisBtn.addEventListener('click', openAnalysisPage);
@@ -167,6 +171,53 @@ function handleInventoryFileUpload(event) {
     reader.readAsArrayBuffer(file);
 }
 
+// 處理DWG價格檔案上傳
+function handleDwgFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) {
+        updateDwgStatus(null);
+        return;
+    }
+
+    console.log('開始載入DWG價格檔案:', file.name);
+    updateDwgStatus(file, '載入中...');
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            
+            // 取得第一個工作表
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            
+            // 轉換為JSON格式
+            const rawData = XLSX.utils.sheet_to_json(worksheet, { 
+                header: 1,
+                defval: '',
+                raw: false
+            });
+            
+            // 處理DWG資料格式（按照您的Excel格式）
+            dwgPriceData = processDwgData(rawData);
+            
+            console.log('DWG價格檔案載入成功');
+            console.log('DWG價格資料筆數:', dwgPriceData.length);
+            
+            updateDwgStatus(file, `成功載入 ${dwgPriceData.length} 筆價格資料`);
+            alert(`DWG價格檔案載入成功！共載入 ${dwgPriceData.length} 筆價格資料`);
+            
+        } catch (error) {
+            console.error('DWG價格檔案讀取錯誤:', error);
+            updateDwgStatus(file, '載入失敗');
+            alert('DWG價格檔案讀取失敗，請確認檔案格式正確');
+        }
+    };
+    
+    reader.readAsArrayBuffer(file);
+}
+
 // 更新庫存表上傳狀態顯示
 function updateInventoryStatus(file, statusText = null) {
     if (!file) {
@@ -195,6 +246,71 @@ function updateInventoryStatus(file, statusText = null) {
         `;
         inventoryCountElement.style.color = '#007bff';
     }
+}
+
+// 更新DWG價格檔案上傳狀態顯示
+function updateDwgStatus(file, statusText = null) {
+    if (!file) {
+        dwgCountElement.textContent = '未選擇任何檔案';
+        dwgCountElement.style.color = '#666';
+        return;
+    }
+    
+    if (statusText) {
+        dwgCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>狀態:</strong> ${statusText}
+        `;
+        
+        if (statusText.includes('成功')) {
+            dwgCountElement.style.color = '#28a745';
+        } else if (statusText.includes('失敗')) {
+            dwgCountElement.style.color = '#dc3545';
+        } else {
+            dwgCountElement.style.color = '#007bff';
+        }
+    } else {
+        dwgCountElement.innerHTML = `
+            <strong>檔案:</strong> ${file.name}<br>
+            <strong>大小:</strong> ${(file.size / 1024).toFixed(2)} KB
+        `;
+        dwgCountElement.style.color = '#007bff';
+    }
+}
+
+// 處理DWG資料格式
+function processDwgData(rawData) {
+    if (rawData.length === 0) return [];
+    
+    const headers = rawData[0];
+    const rows = rawData.slice(1);
+    
+    console.log('DWG檔案標題:', headers);
+    
+    return rows.map(row => {
+        const item = {};
+        
+        // 按照您的Excel格式映射
+        item.micStartDate = row[0] || '';    // A欄：訂購日期
+        item.partNumber = row[1] || '';      // B欄：料號
+        item.version = row[2] || '';         // C欄：版本
+        item.description = row[3] || '';     // D欄：中文識別
+        item.quantity = row[4] || '';        // E欄：訂單總量
+        item.unitPrice = row[5] || '';       // F欄：單價
+        item.totalAmount = row[6] || '';     // G欄：總金額
+        item.poNumber = row[7] || '';        // H欄：PO單號
+        
+        // 清理單價格式
+        if (item.unitPrice) {
+            item.unitPrice = String(item.unitPrice).replace(/[$￥€£¥,\s]/g, '').trim();
+        }
+        
+        return item;
+    }).filter(item => 
+        // 過濾有效資料（至少要有料號和單價）
+        item.partNumber && item.partNumber.toString().trim() !== '' &&
+        item.unitPrice && item.unitPrice.toString().trim() !== ''
+    );
 }
 
 // 獲取庫存數量
@@ -363,6 +479,7 @@ function searchExcelData(startDate, endDate) {
             poNumber: row[poNumberIndex] || '',
             micStartDate: micStartDate,
             micEndDate: micEndDateIndex >= 0 ? convertExcelDate(row[micEndDateIndex]) : '',
+            unitPrice: '', // 初始化單價欄位，稍後會由DWG價格配對填入
             rowIndex: i
         };
         
@@ -1101,9 +1218,12 @@ function openAnalysisPage() {
     }
     
     try {
-        // 只將搜尋結果資料存儲到localStorage
-        localStorage.setItem('fs_picked_data', JSON.stringify(allResults));
-        console.log('已儲存搜尋結果資料:', allResults.length, '筆');
+        // 配對DWG價格資料到搜尋結果
+        const resultsWithPrices = matchPricesWithResults(allResults);
+        
+        // 將配對後的搜尋結果資料存儲到localStorage
+        localStorage.setItem('fs_picked_data', JSON.stringify(resultsWithPrices));
+        console.log('已儲存搜尋結果資料:', resultsWithPrices.length, '筆');
         
         // 清除未撿貨產品資料（確保分析頁面不會載入）
         localStorage.removeItem('fs_unpicked_data');
@@ -1114,6 +1234,12 @@ function openAnalysisPage() {
             console.log('已儲存庫存資料:', inventoryData.length, '筆');
         }
         
+        // 儲存DWG價格資料供分析頁面使用
+        if (dwgPriceData && dwgPriceData.length > 0) {
+            localStorage.setItem('fs_dwg_data', JSON.stringify(dwgPriceData));
+            console.log('已儲存DWG價格資料:', dwgPriceData.length, '筆');
+        }
+        
         // 開啟新頁面
         window.open('picking-analysis.html', '_blank');
         
@@ -1121,4 +1247,85 @@ function openAnalysisPage() {
         console.error('儲存資料時發生錯誤:', error);
         alert('開啟分析頁面時發生錯誤，請重試');
     }
+}
+
+// 配對DWG價格資料到搜尋結果
+function matchPricesWithResults(results) {
+    if (!dwgPriceData || dwgPriceData.length === 0) {
+        console.log('沒有DWG價格資料，返回原始搜尋結果');
+        return results;
+    }
+    
+    let matchCount = 0;
+    
+    console.log('開始價格配對，DWG資料筆數:', dwgPriceData.length);
+    console.log('搜尋結果筆數:', results.length);
+    
+    // 顯示DWG資料樣本進行除錯
+    console.log('DWG資料前3筆:', dwgPriceData.slice(0, 3));
+    
+    const resultsWithPrices = results.map(result => {
+        // 尋找匹配的DWG價格資料
+        const matchedPrice = dwgPriceData.find(dwgItem => {
+            // 1. 料號匹配 - 只比較料號，忽略版本
+            const resultPartNumber = String(result.partNumber || '').trim().toLowerCase();
+            const dwgPartNumber = String(dwgItem.partNumber || '').trim().toLowerCase();
+            const partNumberMatch = resultPartNumber === dwgPartNumber;
+            
+            // 2. PO單號匹配 - 只比較TPOM後面的10位數字
+            const resultPO = String(result.poNumber || '').trim();
+            const dwgPO = String(dwgItem.poNumber || '').trim();
+            
+            // 提取TPOM後面的10位數字
+            const extractTPOMNumber = (poString) => {
+                const match = poString.match(/TPOM(\d{10})/i);
+                return match ? match[1] : '';
+            };
+            
+            const resultTPOMNumber = extractTPOMNumber(resultPO);
+            const dwgTPOMNumber = extractTPOMNumber(dwgPO);
+            const poNumberMatch = resultTPOMNumber && dwgTPOMNumber && 
+                                 resultTPOMNumber === dwgTPOMNumber;
+            
+            // 除錯資訊
+            if (partNumberMatch) {
+                console.log('料號匹配檢查:', {
+                    結果料號: resultPartNumber,
+                    DWG料號: dwgPartNumber,
+                    料號匹配: partNumberMatch,
+                    結果PO: resultPO,
+                    DWG_PO: dwgPO,
+                    結果TPOM號碼: resultTPOMNumber,
+                    DWG_TPOM號碼: dwgTPOMNumber,
+                    PO匹配: poNumberMatch,
+                    最終匹配: partNumberMatch && poNumberMatch
+                });
+            }
+            
+            // 必要條件：料號匹配 AND PO單號匹配
+            return partNumberMatch && poNumberMatch;
+        });
+        
+        if (matchedPrice) {
+            result.unitPrice = matchedPrice.unitPrice;
+            matchCount++;
+            console.log(`✅ 配對成功 - 料號: ${result.partNumber}, PO: ${result.poNumber}, 單價: ${matchedPrice.unitPrice}`);
+        } else {
+            // 設定預設值為0
+            result.unitPrice = '0';
+            console.log(`❌ 配對失敗 - 料號: ${result.partNumber}, PO: ${result.poNumber}`);
+        }
+        
+        return result;
+    });
+    
+    console.log(`DWG價格配對完成，共配對成功 ${matchCount} 筆，總共 ${results.length} 筆`);
+    
+    if (matchCount > 0) {
+        alert(`DWG價格配對成功！共配對了 ${matchCount} 筆產品的單價`);
+    } else {
+        alert('沒有找到匹配的價格資料，請檢查DWG檔案格式和內容');
+    }
+    
+    return resultsWithPrices;
 }
