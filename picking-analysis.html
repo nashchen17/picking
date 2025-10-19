@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>撿貨資料瀏覽 - FS撿貨資料庫</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="picking-analysis.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>撿貨資料瀏覽</h1>
+                <div class="nav-buttons">
+                    <button id="backBtn" class="nav-btn">← 返回主頁面</button>
+                    <button id="refreshBtn" class="nav-btn">🔄 重新整理</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作控制區域 -->
+        <div class="controls-section">
+            <div class="filter-controls">
+                <h3>篩選與搜尋</h3>
+                <div class="filter-row">
+                    <input type="text" id="partNumberFilter" placeholder="搜尋料號...">
+                    <select id="versionFilter">
+                        <option value="all">全部版本</option>
+                    </select>
+                    <select id="stockStatusFilter">
+                        <option value="all">全部庫存狀態</option>
+                        <option value="sufficient">庫存充足</option>
+                        <option value="insufficient">庫存不足</option>
+                        <option value="zero">無庫存</option>
+                    </select>
+                    <button id="applyFilterBtn" class="apply-btn">套用篩選</button>
+                    <button id="clearFilterBtn" class="clear-btn">清除篩選</button>
+                </div>
+            </div>
+            
+            <div class="document-controls">
+                <h3>單據編號設定</h3>
+                <div class="document-row">
+                    <label for="batchDateInput">批量設定日期：</label>
+                    <input type="date" id="batchDateInput" value="">
+                    <button id="applyBatchDateBtn" class="apply-btn">套用到全部</button>
+                    <span class="help-text">格式範例: 20251018-01, 20251018-02...</span>
+                </div>
+            </div>
+            
+            <div class="batch-controls">
+                <h3>批量操作</h3>
+                <div class="batch-row">
+                    <button id="batchWriteDwgBtn" class="batch-action-btn dwg-batch-btn">
+                        💾 批量回寫DWG (勾選項目)
+                    </button>
+                    <button id="batchExportBtn" class="batch-action-btn export-batch-btn">
+                        📄 批量匯出出貨單 (勾選項目)
+                    </button>
+                    <span class="help-text">請先勾選要處理的項目，然後點擊批量操作按鍵</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 詳細資料表格區域 -->
+        <div class="data-section">
+            <div class="data-header">
+                <div class="header-title-section">
+                    <h3 id="dataTitle">撿貨資料明細</h3>
+                    <button id="exportShippingListBtn" class="export-shipping-btn">
+                        📄 匯出出貨單
+                    </button>
+                    <button id="writeBackDwgBtn" class="write-back-dwg-btn">
+                        💾 回寫DWG
+                    </button>
+                </div>
+                <div class="data-info">
+                    <span id="displayCount">顯示 0 筆資料</span>
+                    <span id="selectedCount">已選取 0 筆</span>
+                </div>
+            </div>
+            
+            <div class="table-container">
+                <table id="dataTable" class="analysis-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="selectAllCheckbox"> 全選</th>
+                            <th>MIC需求起日</th>
+                            <th>MIC需求訖日</th>
+                            <th>料號</th>
+                            <th>版本</th>
+                            <th>出貨數量</th>
+                            <th>單價</th>
+                            <th>小計</th>
+                            <th>PO單號</th>
+                            <th>單據編號</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody">
+                        <!-- 資料將動態載入到這裡 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 分析報告區域 -->
+        <div class="analysis-section" id="analysisSection" style="display: none;">
+            <h2>分析報告</h2>
+            <div class="analysis-content">
+                <div class="analysis-chart">
+                    <h3>庫存狀態分布</h3>
+                    <div id="stockChart" class="chart-container">
+                        <!-- 圖表將在這裡顯示 -->
+                    </div>
+                </div>
+                <div class="analysis-stats">
+                    <h3>統計資訊</h3>
+                    <div id="statsContainer">
+                        <!-- 統計資訊將在這裡顯示 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 訊息顯示區域 -->
+        <div id="messageArea" class="message-area" style="display: none;">
+            <span id="messageText"></span>
+            <button id="closeMessageBtn" class="close-btn">×</button>
+        </div>
+    </div>
+
+    <script src="picking-analysis.js"></script>
+</body>
+</html>
