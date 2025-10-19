@@ -150,6 +150,19 @@ th {
     font-weight: bold;
 }
 
+/* 數字欄位右對齊 */
+.data-table td:nth-child(5), /* 出貨數量 */
+.data-table td:nth-child(6), /* 單價 */
+.data-table td:nth-child(7) { /* 小計 */
+    text-align: right;
+}
+
+.data-table th:nth-child(5), /* 出貨數量標題 */
+.data-table th:nth-child(6), /* 單價標題 */
+.data-table th:nth-child(7) { /* 小計標題 */
+    text-align: right;
+}
+
 .selected-table {
     width: 100%;
     border-collapse: collapse;

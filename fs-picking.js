@@ -752,22 +752,31 @@ function displaySearchResults(results) {
     }
     
     if (results.length === 0) {
-        searchResultsBody.innerHTML = '<tr><td colspan="7">沒有找到符合條件的資料</td></tr>';
+        searchResultsBody.innerHTML = '<tr><td colspan="8">沒有找到符合條件的資料</td></tr>';
         return;
     }
     
     results.forEach((item, index) => {
         const row = document.createElement('tr');
-        const inventoryQty = getInventoryQuantity(item.partNumber, item.version);
         
+        // 計算單價和小計
+        const quantity = parseFloat(item.quantity) || 0;
+        const unitPrice = parseFloat(item.unitPrice) || 0;
+        const subtotal = quantity * unitPrice;
+        
+        // PO單號加上 Rev.: 00
+        const poNumberWithRev = item.poNumber ? `${item.poNumber} Rev.: 00` : '';
+        
+        // 按照新的欄位順序顯示
         row.innerHTML = `
-            <td>${item.partNumber || ''}</td>
-            <td>${item.version || ''}</td>
-            <td>${item.quantity || ''}</td>
-            <td>${inventoryQty}</td>
-            <td>${item.poNumber || ''}</td>
             <td>${item.micStartDate || ''}</td>
             <td>${item.micEndDate || ''}</td>
+            <td>${item.partNumber || ''}</td>
+            <td>${item.version || ''}</td>
+            <td>${quantity}</td>
+            <td>${unitPrice.toLocaleString('zh-TW', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            <td>${subtotal.toLocaleString('zh-TW', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            <td>${poNumberWithRev}</td>
         `;
         searchResultsBody.appendChild(row);
     });
